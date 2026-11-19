@@ -31,3 +31,13 @@ public protocol GroupRepository: Sendable {
     func group(id: UUID) async throws -> ExpenseGroup?
     func groups() async throws -> [ExpenseGroup]
 }
+
+/// A group repository that can read, change and save one group as a single indivisible step.
+public protocol AtomicGroupRepository: GroupRepository {
+    /// Applies `change` to the stored group and saves the result in one step.
+    /// Throws `.groupNotFound` if the group does not exist. Saves nothing if `change` throws.
+    func update(
+        groupID: UUID,
+        _ change: @Sendable (inout ExpenseGroup) throws -> Void
+    ) async throws -> ExpenseGroup
+}

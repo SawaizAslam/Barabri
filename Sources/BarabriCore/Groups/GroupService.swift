@@ -4,9 +4,9 @@ import Foundation
 ///
 /// Every method validates its input before writing, so a throwing call saves nothing.
 public struct GroupService: Sendable {
-    private let repository: any GroupRepository
+    private let repository: any AtomicGroupRepository
 
-    public init(repository: any GroupRepository) {
+    public init(repository: any AtomicGroupRepository) {
         self.repository = repository
     }
 
@@ -20,7 +20,8 @@ public struct GroupService: Sendable {
         return group
     }
 
-    /// Adds a member and returns the updated group.
+    /// Adds a member and returns the updated group. The duplicate check and the change are applied
+    /// atomically, so concurrent calls cannot add the same id twice or lose a member.
     /// Throws `.groupNotFound`, `.emptyName` (blank member name or blank id),
     /// and `.duplicateMember` (the id is already in the group). Nothing is saved when it throws.
     public func addMember(toGroup groupID: UUID, id: ParticipantID, name: String) async throws -> ExpenseGroup {
@@ -28,27 +29,24 @@ public struct GroupService: Sendable {
         let trimmedID = id.value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty, !trimmedID.isEmpty else { throw BarabriError.emptyName }
 
-        var group = try await loadGroup(id: groupID)
-        guard !group.members.contains(where: { $0.id == id }) else {
-            throw BarabriError.duplicateMember
+        return try await repository.update(groupID: groupID) { group in
+            guard !group.members.contains(where: { $0.id == id }) else {
+                throw BarabriError.duplicateMember
+            }
+            group.members.append(Member(id: id, name: trimmedName))
         }
-
-        group.members.append(Member(id: id, name: trimmedName))
-        try await repository.save(group)
-        return group
     }
 
     /// Removes a member and returns the updated group. Other members keep their order.
+    /// The lookup and the removal are applied atomically.
     /// Throws `.groupNotFound` and `.memberNotFound`. Nothing is saved when it throws.
     public func removeMember(fromGroup groupID: UUID, id: ParticipantID) async throws -> ExpenseGroup {
-        var group = try await loadGroup(id: groupID)
-        guard let index = group.members.firstIndex(where: { $0.id == id }) else {
-            throw BarabriError.memberNotFound
+        try await repository.update(groupID: groupID) { group in
+            guard let index = group.members.firstIndex(where: { $0.id == id }) else {
+                throw BarabriError.memberNotFound
+            }
+            group.members.remove(at: index)
         }
-
-        group.members.remove(at: index)
-        try await repository.save(group)
-        return group
     }
 
     /// Checks that a shared expense involves only members of the group. Saves nothing.

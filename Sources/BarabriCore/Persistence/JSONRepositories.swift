@@ -3,7 +3,7 @@ import Foundation
 // Repository adapters over the shared `JSONFileStore`. Each one keeps no state of its own,
 // so any number of them can share a single store and therefore a single document.
 
-public struct JSONGroupRepository: GroupRepository {
+public struct JSONGroupRepository: AtomicGroupRepository {
     private let store: JSONFileStore
 
     public init(store: JSONFileStore) {
@@ -22,6 +22,22 @@ public struct JSONGroupRepository: GroupRepository {
 
     public func groups() async throws -> [ExpenseGroup] {
         try await store.read().groups
+    }
+
+    /// Reads, changes and writes the group inside one store update, so no other call can interleave.
+    public func update(
+        groupID: UUID,
+        _ change: @Sendable (inout ExpenseGroup) throws -> Void
+    ) async throws -> ExpenseGroup {
+        try await store.update { document in
+            guard let index = document.groups.firstIndex(where: { $0.id == groupID }) else {
+                throw BarabriError.groupNotFound
+            }
+            var group = document.groups[index]
+            try change(&group)
+            document.groups[index] = group
+            return group
+        }
     }
 }
 
