@@ -53,7 +53,7 @@ final class ExpenseServiceTests: XCTestCase {
         let (service, expenses, group) = try await makeFixture()
         let recordedAt = fixedDate
 
-        let record = try await service.addExpense(
+        let record = try await service.addExpense(ExpenseRequest(
             groupID: group.id,
             title: "  Dinner  ",
             total: 3000,
@@ -61,7 +61,7 @@ final class ExpenseServiceTests: XCTestCase {
             participants: [ali, ahmed, sara],
             split: .equal,
             recordedAt: recordedAt
-        )
+        ))
 
         let expectedTotal = try Money(3000)
         XCTAssertEqual(record.payer, ali)
@@ -79,7 +79,7 @@ final class ExpenseServiceTests: XCTestCase {
     func testExactSplitIsSavedWithRequestedAmounts() async throws {
         let (service, expenses, group) = try await makeFixture()
 
-        let record = try await service.addExpense(
+        let record = try await service.addExpense(ExpenseRequest(
             groupID: group.id,
             title: "Hotel",
             total: 3000,
@@ -87,7 +87,7 @@ final class ExpenseServiceTests: XCTestCase {
             participants: [ali, ahmed],
             split: .exact([ali: 1000, ahmed: 2000]),
             recordedAt: fixedDate
-        )
+        ))
 
         XCTAssertEqual(shareMap(record), [ali: 1000, ahmed: 2000])
         let saved = try await expenses.sharedExpenses(inGroup: group.id)
@@ -97,7 +97,7 @@ final class ExpenseServiceTests: XCTestCase {
     func testPercentageSplitIsSavedWithPercentageAmounts() async throws {
         let (service, expenses, group) = try await makeFixture()
 
-        let record = try await service.addExpense(
+        let record = try await service.addExpense(ExpenseRequest(
             groupID: group.id,
             title: "Groceries",
             total: 1000,
@@ -105,7 +105,7 @@ final class ExpenseServiceTests: XCTestCase {
             participants: [ali, ahmed],
             split: .percentage([ali: 25, ahmed: 75]),
             recordedAt: fixedDate
-        )
+        ))
 
         XCTAssertEqual(shareMap(record), [ali: 250, ahmed: 750])
         let saved = try await expenses.sharedExpenses(inGroup: group.id)
@@ -122,7 +122,7 @@ final class ExpenseServiceTests: XCTestCase {
         try await groups.save(flat)
         let service = ExpenseService(expenses: expenses, groups: groups)
 
-        let tripDinner = try await service.addExpense(
+        let tripDinner = try await service.addExpense(ExpenseRequest(
             groupID: trip.id,
             title: "Dinner",
             total: 500,
@@ -130,8 +130,8 @@ final class ExpenseServiceTests: XCTestCase {
             participants: [ali],
             split: .equal,
             recordedAt: fixedDate
-        )
-        _ = try await service.addExpense(
+        ))
+        _ = try await service.addExpense(ExpenseRequest(
             groupID: flat.id,
             title: "Rent",
             total: 900,
@@ -139,7 +139,7 @@ final class ExpenseServiceTests: XCTestCase {
             participants: [ahmed],
             split: .equal,
             recordedAt: fixedDate
-        )
+        ))
 
         let inTrip = try await service.expenses(inGroup: trip.id)
 
@@ -152,14 +152,14 @@ final class ExpenseServiceTests: XCTestCase {
         let (service, expenses, group) = try await makeFixture()
 
         await assertThrows(.emptyName) {
-            _ = try await service.addExpense(
+            _ = try await service.addExpense(ExpenseRequest(
                 groupID: group.id,
                 title: "   ",
                 total: 3000,
                 payer: ali,
                 participants: [ali, ahmed],
                 split: .equal
-            )
+            ))
         }
 
         let all = try await expenses.allSharedExpenses()
@@ -170,14 +170,14 @@ final class ExpenseServiceTests: XCTestCase {
         let (service, expenses, group) = try await makeFixture()
 
         await assertThrows(.invalidAmount) {
-            _ = try await service.addExpense(
+            _ = try await service.addExpense(ExpenseRequest(
                 groupID: group.id,
                 title: "Dinner",
                 total: 0,
                 payer: ali,
                 participants: [ali, ahmed],
                 split: .equal
-            )
+            ))
         }
 
         let all = try await expenses.allSharedExpenses()
@@ -188,14 +188,14 @@ final class ExpenseServiceTests: XCTestCase {
         let (service, expenses, group) = try await makeFixture()
 
         await assertThrows(.invalidAmount) {
-            _ = try await service.addExpense(
+            _ = try await service.addExpense(ExpenseRequest(
                 groupID: group.id,
                 title: "Dinner",
                 total: -5,
                 payer: ali,
                 participants: [ali, ahmed],
                 split: .equal
-            )
+            ))
         }
 
         let all = try await expenses.allSharedExpenses()
@@ -206,14 +206,14 @@ final class ExpenseServiceTests: XCTestCase {
         let (service, expenses, group) = try await makeFixture()
 
         await assertThrows(.noParticipants) {
-            _ = try await service.addExpense(
+            _ = try await service.addExpense(ExpenseRequest(
                 groupID: group.id,
                 title: "Dinner",
                 total: 3000,
                 payer: ali,
                 participants: [],
                 split: .equal
-            )
+            ))
         }
 
         let all = try await expenses.allSharedExpenses()
@@ -224,14 +224,14 @@ final class ExpenseServiceTests: XCTestCase {
         let (service, expenses, group) = try await makeFixture()
 
         await assertThrows(.duplicateParticipant) {
-            _ = try await service.addExpense(
+            _ = try await service.addExpense(ExpenseRequest(
                 groupID: group.id,
                 title: "Dinner",
                 total: 3000,
                 payer: ali,
                 participants: [ali, ali],
                 split: .equal
-            )
+            ))
         }
 
         let all = try await expenses.allSharedExpenses()
@@ -242,14 +242,14 @@ final class ExpenseServiceTests: XCTestCase {
         let (service, expenses, _) = try await makeFixture()
 
         await assertThrows(.groupNotFound) {
-            _ = try await service.addExpense(
+            _ = try await service.addExpense(ExpenseRequest(
                 groupID: UUID(),
                 title: "Dinner",
                 total: 3000,
                 payer: ali,
                 participants: [ali, ahmed],
                 split: .equal
-            )
+            ))
         }
 
         let all = try await expenses.allSharedExpenses()
@@ -260,14 +260,14 @@ final class ExpenseServiceTests: XCTestCase {
         let (service, expenses, group) = try await makeFixture()
 
         await assertThrows(.memberNotFound) {
-            _ = try await service.addExpense(
+            _ = try await service.addExpense(ExpenseRequest(
                 groupID: group.id,
                 title: "Dinner",
                 total: 3000,
                 payer: ali,
                 participants: [ali, outsider],
                 split: .equal
-            )
+            ))
         }
 
         let all = try await expenses.allSharedExpenses()
@@ -278,14 +278,14 @@ final class ExpenseServiceTests: XCTestCase {
         let (service, expenses, group) = try await makeFixture()
 
         await assertThrows(.memberNotFound) {
-            _ = try await service.addExpense(
+            _ = try await service.addExpense(ExpenseRequest(
                 groupID: group.id,
                 title: "Dinner",
                 total: 3000,
                 payer: outsider,
                 participants: [outsider, ali],
                 split: .equal
-            )
+            ))
         }
 
         let all = try await expenses.allSharedExpenses()
@@ -296,14 +296,14 @@ final class ExpenseServiceTests: XCTestCase {
         let (service, expenses, group) = try await makeFixture()
 
         await assertThrows(.payerNotFound) {
-            _ = try await service.addExpense(
+            _ = try await service.addExpense(ExpenseRequest(
                 groupID: group.id,
                 title: "Dinner",
                 total: 2000,
                 payer: sara,
                 participants: [ali, ahmed],
                 split: .equal
-            )
+            ))
         }
 
         let all = try await expenses.allSharedExpenses()
@@ -314,14 +314,14 @@ final class ExpenseServiceTests: XCTestCase {
         let (service, expenses, group) = try await makeFixture()
 
         await assertThrows(.invalidAllocationTotal) {
-            _ = try await service.addExpense(
+            _ = try await service.addExpense(ExpenseRequest(
                 groupID: group.id,
                 title: "Hotel",
                 total: 3000,
                 payer: ali,
                 participants: [ali, ahmed],
                 split: .exact([ali: 1000, ahmed: 1000])
-            )
+            ))
         }
 
         let all = try await expenses.allSharedExpenses()

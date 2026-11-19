@@ -60,14 +60,14 @@ final class SettlementServiceTests: XCTestCase {
     func testRecordsPartialSettlementAndReducesOutstanding() async throws {
         let (service, settlementsRepo, group) = try await makeFixture()
 
-        let settlement = try await service.recordSettlement(
+        let settlement = try await service.recordSettlement(SettlementRequest(
             groupID: group.id,
             from: ahmed,
             to: ali,
             amount: 500,
             method: .easypaisa,
             recordedAt: recordedAt
-        )
+        ))
 
         XCTAssertEqual(settlement.groupID, group.id)
         XCTAssertEqual(settlement.from, ahmed)
@@ -88,14 +88,14 @@ final class SettlementServiceTests: XCTestCase {
         let (service, settlementsRepo, group) = try await makeFixture()
 
         for method in SettlementMethod.allCases {
-            _ = try await service.recordSettlement(
+            _ = try await service.recordSettlement(SettlementRequest(
                 groupID: group.id,
                 from: ahmed,
                 to: ali,
                 amount: 100,
                 method: method,
                 recordedAt: recordedAt
-            )
+            ))
         }
 
         let saved = try await settlementsRepo.settlements(inGroup: group.id)
@@ -108,14 +108,14 @@ final class SettlementServiceTests: XCTestCase {
     func testSettlingExactFullAmountClearsDebt() async throws {
         let (service, _, group) = try await makeFixture()
 
-        _ = try await service.recordSettlement(
+        _ = try await service.recordSettlement(SettlementRequest(
             groupID: group.id,
             from: ahmed,
             to: ali,
             amount: 2000,
             method: .bankTransfer,
             recordedAt: recordedAt
-        )
+        ))
 
         let remaining = try await service.outstanding(groupID: group.id, from: ahmed, to: ali)
         XCTAssertEqual(remaining, 0)
@@ -124,17 +124,17 @@ final class SettlementServiceTests: XCTestCase {
     func testSuccessiveSettlementsCannotExceedRemainingDebt() async throws {
         let (service, settlementsRepo, group) = try await makeFixture()
 
-        _ = try await service.recordSettlement(
+        _ = try await service.recordSettlement(SettlementRequest(
             groupID: group.id, from: ahmed, to: ali, amount: 1500, method: .cash, recordedAt: recordedAt
-        )
-        _ = try await service.recordSettlement(
+        ))
+        _ = try await service.recordSettlement(SettlementRequest(
             groupID: group.id, from: ahmed, to: ali, amount: 500, method: .jazzCash, recordedAt: recordedAt
-        )
+        ))
 
         await assertThrows(.settlementExceedsObligation) {
-            _ = try await service.recordSettlement(
+            _ = try await service.recordSettlement(SettlementRequest(
                 groupID: group.id, from: ahmed, to: ali, amount: 1, method: .cash, recordedAt: recordedAt
-            )
+            ))
         }
 
         let saved = try await settlementsRepo.settlements(inGroup: group.id)
@@ -147,14 +147,14 @@ final class SettlementServiceTests: XCTestCase {
         let (service, settlementsRepo, group) = try await makeFixture()
 
         await assertThrows(.settlementExceedsObligation) {
-            _ = try await service.recordSettlement(
+            _ = try await service.recordSettlement(SettlementRequest(
                 groupID: group.id,
                 from: ahmed,
                 to: ali,
                 amount: Decimal(string: "2000.01")!,
                 method: .cash,
                 recordedAt: recordedAt
-            )
+            ))
         }
 
         let saved = try await settlementsRepo.allSettlements()
@@ -165,14 +165,14 @@ final class SettlementServiceTests: XCTestCase {
         let (service, settlementsRepo, group) = try await makeFixture()
 
         await assertThrows(.settlementExceedsObligation) {
-            _ = try await service.recordSettlement(
+            _ = try await service.recordSettlement(SettlementRequest(
                 groupID: group.id,
                 from: ali,
                 to: ahmed,
                 amount: 100,
                 method: .cash,
                 recordedAt: recordedAt
-            )
+            ))
         }
 
         let saved = try await settlementsRepo.allSettlements()
@@ -183,14 +183,14 @@ final class SettlementServiceTests: XCTestCase {
         let (service, settlementsRepo, group) = try await makeFixture()
 
         await assertThrows(.settlementExceedsObligation) {
-            _ = try await service.recordSettlement(
+            _ = try await service.recordSettlement(SettlementRequest(
                 groupID: group.id,
                 from: sara,
                 to: ali,
                 amount: 100,
                 method: .cash,
                 recordedAt: recordedAt
-            )
+            ))
         }
 
         let saved = try await settlementsRepo.allSettlements()
@@ -201,14 +201,14 @@ final class SettlementServiceTests: XCTestCase {
         let (service, settlementsRepo, group) = try await makeFixture()
 
         await assertThrows(.invalidSettlement) {
-            _ = try await service.recordSettlement(
+            _ = try await service.recordSettlement(SettlementRequest(
                 groupID: group.id,
                 from: ali,
                 to: ali,
                 amount: 100,
                 method: .cash,
                 recordedAt: recordedAt
-            )
+            ))
         }
 
         let saved = try await settlementsRepo.allSettlements()
@@ -219,24 +219,24 @@ final class SettlementServiceTests: XCTestCase {
         let (service, settlementsRepo, group) = try await makeFixture()
 
         await assertThrows(.invalidAmount) {
-            _ = try await service.recordSettlement(
+            _ = try await service.recordSettlement(SettlementRequest(
                 groupID: group.id,
                 from: ahmed,
                 to: ali,
                 amount: 0,
                 method: .cash,
                 recordedAt: recordedAt
-            )
+            ))
         }
         await assertThrows(.invalidAmount) {
-            _ = try await service.recordSettlement(
+            _ = try await service.recordSettlement(SettlementRequest(
                 groupID: group.id,
                 from: ahmed,
                 to: ali,
                 amount: -10,
                 method: .cash,
                 recordedAt: recordedAt
-            )
+            ))
         }
 
         let saved = try await settlementsRepo.allSettlements()
@@ -247,14 +247,14 @@ final class SettlementServiceTests: XCTestCase {
         let (service, settlementsRepo, _) = try await makeFixture()
 
         await assertThrows(.groupNotFound) {
-            _ = try await service.recordSettlement(
+            _ = try await service.recordSettlement(SettlementRequest(
                 groupID: UUID(),
                 from: ahmed,
                 to: ali,
                 amount: 100,
                 method: .cash,
                 recordedAt: recordedAt
-            )
+            ))
         }
 
         let saved = try await settlementsRepo.allSettlements()
@@ -265,14 +265,14 @@ final class SettlementServiceTests: XCTestCase {
         let (service, settlementsRepo, group) = try await makeFixture()
 
         await assertThrows(.memberNotFound) {
-            _ = try await service.recordSettlement(
+            _ = try await service.recordSettlement(SettlementRequest(
                 groupID: group.id,
                 from: outsider,
                 to: ali,
                 amount: 100,
                 method: .cash,
                 recordedAt: recordedAt
-            )
+            ))
         }
 
         let saved = try await settlementsRepo.allSettlements()
@@ -283,14 +283,14 @@ final class SettlementServiceTests: XCTestCase {
         let (service, settlementsRepo, group) = try await makeFixture()
 
         await assertThrows(.memberNotFound) {
-            _ = try await service.recordSettlement(
+            _ = try await service.recordSettlement(SettlementRequest(
                 groupID: group.id,
                 from: ahmed,
                 to: outsider,
                 amount: 100,
                 method: .cash,
                 recordedAt: recordedAt
-            )
+            ))
         }
 
         let saved = try await settlementsRepo.allSettlements()
@@ -309,14 +309,14 @@ final class SettlementServiceTests: XCTestCase {
         try await JSONGroupRepository(store: store).save(flat)
 
         await assertThrows(.settlementExceedsObligation) {
-            _ = try await service.recordSettlement(
+            _ = try await service.recordSettlement(SettlementRequest(
                 groupID: flat.id,
                 from: ahmed,
                 to: ali,
                 amount: 100,
                 method: .cash,
                 recordedAt: recordedAt
-            )
+            ))
         }
 
         let saved = try await settlementsRepo.allSettlements()
