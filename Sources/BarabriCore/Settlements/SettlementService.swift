@@ -7,16 +7,16 @@ private let logger = Logger(subsystem: "com.barabri.core", category: "Settlement
 ///
 /// Payment methods are labels only: no payment provider is contacted and no money is moved.
 ///
-/// The check-then-save is not atomic across concurrent callers. Two simultaneous settlements for the
-/// same debt can both pass the check. This is a known limitation of the current design.
+/// The debt check and the save happen as one step inside the store (`AtomicSettlementRepository`), so
+/// simultaneous settlements for the same debt can never together exceed it.
 public struct SettlementService: Sendable {
-    private let settlements: any SettlementRepository
+    private let settlements: any AtomicSettlementRepository
     private let expenses: any ExpenseRepository
     private let groups: any GroupRepository
     private let balanceEngine: BalanceEngine
 
     public init(
-        settlements: any SettlementRepository,
+        settlements: any AtomicSettlementRepository,
         expenses: any ExpenseRepository,
         groups: any GroupRepository,
         balanceEngine: BalanceEngine = BalanceEngine()
@@ -32,8 +32,13 @@ public struct SettlementService: Sendable {
     /// Nothing is saved when it throws.
     public func recordSettlement(_ request: SettlementRequest) async throws -> Settlement {
         do {
-            let settlement = try await validatedSettlement(request)
-            try await settlements.save(settlement)
+            guard request.amount > 0 else { throw BarabriError.invalidAmount }
+            guard request.from != request.to else { throw BarabriError.invalidSettlement }
+
+            let engine = balanceEngine
+            let settlement = try await settlements.save(inGroup: request.groupID) { ledger in
+                try Self.decideSettlement(request, ledger: ledger, balanceEngine: engine)
+            }
             logger.info("Settlement recorded with method \(request.method.rawValue, privacy: .public)")
             return settlement
         } catch {
@@ -72,15 +77,23 @@ public struct SettlementService: Sendable {
 
     // MARK: - Private
 
-    /// Runs the validation in the documented order and builds the settlement without saving it.
-    private func validatedSettlement(_ request: SettlementRequest) async throws -> Settlement {
-        guard request.amount > 0 else { throw BarabriError.invalidAmount }
-        guard request.from != request.to else { throw BarabriError.invalidSettlement }
-
-        let group = try await groups.requireGroup(id: request.groupID)
+    /// Checks the group, the members and the outstanding debt against one ledger snapshot, then builds
+    /// the settlement. Pure and synchronous: it runs inside the store's atomic save and saves nothing itself.
+    private static func decideSettlement(
+        _ request: SettlementRequest,
+        ledger: SettlementLedger,
+        balanceEngine: BalanceEngine
+    ) throws -> Settlement {
+        guard let group = ledger.group else { throw BarabriError.groupNotFound }
         try group.requireMembers([request.from, request.to])
 
-        let outstandingAmount = try await owed(groupID: request.groupID, from: request.from, to: request.to)
+        let domainExpenses = try ledger.expenses.map { try $0.expense() }
+        let outstandingAmount = balanceEngine.outstanding(
+            from: request.from,
+            to: request.to,
+            expenses: domainExpenses,
+            settlements: ledger.settlements
+        )
         guard request.amount <= outstandingAmount else { throw BarabriError.settlementExceedsObligation }
 
         return Settlement(
