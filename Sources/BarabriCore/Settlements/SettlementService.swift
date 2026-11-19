@@ -66,7 +66,7 @@ public struct SettlementService: Sendable {
 
     /// What `from` currently owes `to` in this group, after expenses and completed settlements.
     public func outstanding(groupID: UUID, from: ParticipantID, to: ParticipantID) async throws -> Decimal {
-        _ = try await requireGroup(id: groupID)
+        _ = try await groups.requireGroup(id: groupID)
         return try await owed(groupID: groupID, from: from, to: to)
     }
 
@@ -77,11 +77,8 @@ public struct SettlementService: Sendable {
         guard request.amount > 0 else { throw BarabriError.invalidAmount }
         guard request.from != request.to else { throw BarabriError.invalidSettlement }
 
-        let group = try await requireGroup(id: request.groupID)
-        let memberIDs = Set(group.members.map(\.id))
-        guard memberIDs.contains(request.from), memberIDs.contains(request.to) else {
-            throw BarabriError.memberNotFound
-        }
+        let group = try await groups.requireGroup(id: request.groupID)
+        try group.requireMembers([request.from, request.to])
 
         let outstandingAmount = try await owed(groupID: request.groupID, from: request.from, to: request.to)
         guard request.amount <= outstandingAmount else { throw BarabriError.settlementExceedsObligation }
@@ -95,13 +92,6 @@ public struct SettlementService: Sendable {
             status: .completed,
             recordedAt: request.recordedAt
         )
-    }
-
-    private func requireGroup(id: UUID) async throws -> ExpenseGroup {
-        guard let group = try await groups.group(id: id) else {
-            throw BarabriError.groupNotFound
-        }
-        return group
     }
 
     /// The netted amount `from` owes `to` in the group. All arithmetic is delegated to `BalanceEngine`.
