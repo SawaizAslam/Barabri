@@ -86,35 +86,57 @@ extension BalanceEngine {
         expenses: [Expense],
         settlements: [Settlement] = []
     ) -> BalanceResult {
-        let paidTotal = expenses
+        let netted = obligations(expenses: expenses, settlements: settlements)
+        let flows = settlementFlows(for: participant, in: settlements)
+        let balances = positions(of: participant, in: netted)
+        return BalanceResult(
+            cashChange: -totalPaid(by: participant, in: expenses) - flows.paidOut + flows.receivedIn,
+            personalExpense: personalShare(of: participant, in: expenses),
+            receivables: balances.receivables,
+            payables: balances.payables
+        )
+    }
+
+    /// Sum of the totals of the expenses `participant` paid for.
+    private func totalPaid(by participant: ParticipantID, in expenses: [Expense]) -> Decimal {
+        expenses
             .filter { $0.payer == participant }
             .reduce(Decimal(0)) { $0 + $1.total }
+    }
 
+    /// Sums of `.completed` settlements that `participant` paid out and received in.
+    private func settlementFlows(
+        for participant: ParticipantID,
+        in settlements: [Settlement]
+    ) -> (paidOut: Decimal, receivedIn: Decimal) {
         let completed = settlements.filter { $0.status == .completed }
-        let settledOut = completed
+        let paidOut = completed
             .filter { $0.from == participant }
             .reduce(Decimal(0)) { $0 + $1.amount.amount }
-        let settledIn = completed
+        let receivedIn = completed
             .filter { $0.to == participant }
             .reduce(Decimal(0)) { $0 + $1.amount.amount }
+        return (paidOut, receivedIn)
+    }
 
-        let personalExpense = expenses
+    /// Sum of `participant`'s own share across every expense, whoever paid.
+    private func personalShare(of participant: ParticipantID, in expenses: [Expense]) -> Decimal {
+        expenses
             .reduce(Decimal(0)) { $0 + $1.allocations[participant, default: 0] }
+    }
 
-        let netted = obligations(expenses: expenses, settlements: settlements)
-        let receivables = netted
+    /// Splits netted obligations into what others owe `participant` and what `participant` owes.
+    private func positions(
+        of participant: ParticipantID,
+        in obligations: [Obligation]
+    ) -> (receivables: Allocations, payables: Allocations) {
+        let receivables = obligations
             .filter { $0.creditor == participant }
             .reduce(into: Allocations()) { $0[$1.debtor] = $1.amount }
-        let payables = netted
+        let payables = obligations
             .filter { $0.debtor == participant }
             .reduce(into: Allocations()) { $0[$1.creditor] = $1.amount }
-
-        return BalanceResult(
-            cashChange: -paidTotal - settledOut + settledIn,
-            personalExpense: personalExpense,
-            receivables: receivables,
-            payables: payables
-        )
+        return (receivables, payables)
     }
 
     /// Signed gross debts keyed by direction. Expenses add shares owed to the payer;
