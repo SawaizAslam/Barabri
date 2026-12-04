@@ -5,7 +5,7 @@ import BarabriCore
 // not of the Swift package, so `swift build`, the tests and coverage are unaffected.
 // Every preview uses an in-memory store (fileURL: nil), so nothing touches the real data file.
 
-/// Builds an in-memory environment with the seeded budget and "Flatmates" group, then shows `content`.
+/// Builds an in-memory environment with sample data, then shows `content`.
 private struct PreviewHost<Content: View>: View {
     let content: (AppEnvironment) -> Content
     @State private var environment: AppEnvironment?
@@ -19,31 +19,28 @@ private struct PreviewHost<Content: View>: View {
             }
         }
         .task {
-            environment = try? await AppEnvironment.make(fileURL: nil)
+            guard let made = try? await AppEnvironment.make(fileURL: nil) else { return }
+            let model = AppModel(environment: made)
+            let food = await model.addCategory(name: "Food", limitText: "15000")
+            _ = food
+            await model.addPersonalExpense(title: "Groceries", amountText: "2,400")
+            await model.addGroupExpense(
+                groupID: made.group.id,
+                title: "Dinner at Monal",
+                amountText: "3,000",
+                payer: made.user,
+                split: SplitInput(participants: made.group.members.map(\.id))
+            )
+            environment = made
         }
     }
 }
 
-#Preview("Dashboard") {
-    PreviewHost { environment in
-        DashboardView(environment: environment)
-    }
+#Preview("App") {
+    PreviewHost { RootView(environment: $0) }
 }
 
-#Preview("Add group expense") {
-    PreviewHost { environment in
-        AddGroupExpenseForm(viewModel: AppModel(environment: environment))
-    }
-}
-
-#Preview("Add personal expense") {
-    PreviewHost { environment in
-        AddPersonalExpenseForm(viewModel: AppModel(environment: environment))
-    }
-}
-
-#Preview("Record settlement") {
-    PreviewHost { environment in
-        RecordSettlementForm(viewModel: AppModel(environment: environment))
-    }
+#Preview("App, dark") {
+    PreviewHost { RootView(environment: $0) }
+        .preferredColorScheme(.dark)
 }
