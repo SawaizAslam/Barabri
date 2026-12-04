@@ -20,20 +20,23 @@ public struct GroupService: Sendable {
         return group
     }
 
-    /// Adds a member and returns the updated group. The duplicate check and the change are applied
-    /// atomically, so concurrent calls cannot add the same id twice or lose a member.
+    /// Adds a member and returns the updated group. The member id is trimmed of leading and
+    /// trailing whitespace and newlines before the duplicate check and before it is stored.
+    /// The duplicate check and the change are applied atomically, so concurrent calls cannot
+    /// add the same id twice or lose a member.
     /// Throws `.groupNotFound`, `.emptyName` (blank member name or blank id),
     /// and `.duplicateMember` (the id is already in the group). Nothing is saved when it throws.
     public func addMember(toGroup groupID: UUID, id: ParticipantID, name: String) async throws -> ExpenseGroup {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedID = id.value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty, !trimmedID.isEmpty else { throw BarabriError.emptyName }
+        let memberID = ParticipantID(trimmedID)
 
         return try await repository.update(groupID: groupID) { group in
-            guard !group.members.contains(where: { $0.id == id }) else {
+            guard !group.members.contains(where: { $0.id == memberID }) else {
                 throw BarabriError.duplicateMember
             }
-            group.members.append(Member(id: id, name: trimmedName))
+            group.members.append(Member(id: memberID, name: trimmedName))
         }
     }
 
