@@ -14,12 +14,12 @@ private struct FormErrorRow: View {
 }
 
 struct AddPersonalExpenseForm: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    @ObservedObject var viewModel: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var amountText = ""
 
-    init(viewModel: DashboardViewModel) {
+    init(viewModel: AppModel) {
         _viewModel = ObservedObject(wrappedValue: viewModel)
     }
 
@@ -50,14 +50,14 @@ struct AddPersonalExpenseForm: View {
 }
 
 struct AddGroupExpenseForm: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    @ObservedObject var viewModel: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var title = ""
     @State private var amountText = ""
     @State private var payer: ParticipantID
     @State private var selected: Set<ParticipantID>
 
-    init(viewModel: DashboardViewModel) {
+    init(viewModel: AppModel) {
         _viewModel = ObservedObject(wrappedValue: viewModel)
         _payer = State(initialValue: viewModel.environment.user)
         _selected = State(initialValue: Set(viewModel.environment.group.members.map(\.id)))
@@ -128,14 +128,14 @@ struct AddGroupExpenseForm: View {
 }
 
 struct RecordSettlementForm: View {
-    @ObservedObject var viewModel: DashboardViewModel
+    @ObservedObject var viewModel: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var from: ParticipantID
     @State private var to: ParticipantID
     @State private var amountText = ""
     @State private var method: SettlementMethod = .cash
 
-    init(viewModel: DashboardViewModel) {
+    init(viewModel: AppModel) {
         _viewModel = ObservedObject(wrappedValue: viewModel)
         let user = viewModel.environment.user
         let others = viewModel.environment.group.members.map(\.id).filter { $0 != user }

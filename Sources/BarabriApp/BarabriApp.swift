@@ -36,11 +36,11 @@ struct BarabriApp: App {
 }
 
 struct DashboardView: View {
-    @StateObject private var viewModel: DashboardViewModel
+    @StateObject private var viewModel: AppModel
     @State private var activeForm: EntryForm?
 
     init(environment: AppEnvironment) {
-        _viewModel = StateObject(wrappedValue: DashboardViewModel(environment: environment))
+        _viewModel = StateObject(wrappedValue: AppModel(environment: environment))
     }
 
     var body: some View {

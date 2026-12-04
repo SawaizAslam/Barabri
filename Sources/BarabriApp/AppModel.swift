@@ -4,7 +4,7 @@ import BarabriCore
 
 /// Holds the dashboard figures for SwiftUI. Reads them from the facade through `AppEnvironment`.
 @MainActor
-final class DashboardViewModel: ObservableObject {
+final class AppModel: ObservableObject {
     @Published private(set) var summary: DashboardSummary?
     @Published private(set) var errorMessage: String?
     @Published private(set) var isLoading: Bool = false
