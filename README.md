@@ -11,7 +11,7 @@ SE423 × SE431 joint project, GIKI, team Ctrl+Alt+Elite: Sawaiz (2023505) and Me
 | `BarabriCore` | `Sources/BarabriCore` | The business logic as a Swift package library: budgets, groups, shared expenses, splits, balances, settlements, the dashboard facade and JSON persistence. No UI code. |
 | `BarabriApp` | `Sources/BarabriApp` | The SwiftUI app: four tabs (Home, Groups, Budget, Activity), entry sheets and the `AppModel` view model. |
 | Xcode project | `App/Barabri.xcodeproj` | Builds the same `BarabriApp` sources as a real iPhone / Mac app (iOS 16, macOS 13). |
-| Tests | `Tests/BarabriCoreTests`, `Tests/BarabriAppTests` | 299 XCTest tests (225 core, 74 app). |
+| Tests | `Tests/BarabriCoreTests`, `Tests/BarabriAppTests` | 312 XCTest tests (238 core, 74 app) once all M3 pull requests are merged. |
 | Docs | `docs/architecture.md`, `docs/storage-schema.md` | Architecture, patterns, concurrency and the file format. |
 
 ## Requirements
