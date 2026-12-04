@@ -11,6 +11,13 @@ public protocol ExpenseRepository: Sendable {
     func allSharedExpenses() async throws -> [SharedExpenseRecord]
 }
 
+/// Saves a shared expense together with the user's personal share of it, as one indivisible step.
+public protocol AtomicGroupExpenseRepository: ExpenseRepository {
+    /// Saves both or neither. Throws `.budgetNotFound` (saving nothing) when `personalShare`
+    /// names a budget that does not exist.
+    func save(_ expense: SharedExpenseRecord, personalShare: PersonalExpense?) async throws
+}
+
 public protocol SettlementRepository: Sendable {
     func save(_ settlement: Settlement) async throws
     func settlements(inGroup groupID: UUID) async throws -> [Settlement]

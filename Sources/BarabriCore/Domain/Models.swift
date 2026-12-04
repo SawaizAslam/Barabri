@@ -62,6 +62,8 @@ public struct PersonalExpense: Identifiable, Equatable, Codable, Sendable {
     public let title: String
     public let amount: Money
     public let recordedAt: Date
+    /// The shared expense this is the user's share of; nil for an ordinary personal expense.
+    public let sharedExpenseID: UUID?
 
     public init(
         id: UUID = UUID(),
@@ -69,7 +71,8 @@ public struct PersonalExpense: Identifiable, Equatable, Codable, Sendable {
         categoryID: UUID? = nil,
         title: String,
         amount: Money,
-        recordedAt: Date = Date()
+        recordedAt: Date = Date(),
+        sharedExpenseID: UUID? = nil
     ) {
         self.id = id
         self.budgetID = budgetID
@@ -77,6 +80,7 @@ public struct PersonalExpense: Identifiable, Equatable, Codable, Sendable {
         self.title = title
         self.amount = amount
         self.recordedAt = recordedAt
+        self.sharedExpenseID = sharedExpenseID
     }
 }
 
