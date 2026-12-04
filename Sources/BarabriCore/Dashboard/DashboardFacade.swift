@@ -4,8 +4,9 @@ import Foundation
 public struct DashboardSummary: Equatable, Sendable {
     /// Budget limit minus personal spending (negative when over budget).
     public let budgetRemaining: Decimal
-    /// Cash paid out for shared expenses and settlements, net of settlements received.
-    /// Covers shared expenses and settlements only, not personal spending. Zero or below means money left the pocket.
+    /// Group cash flow plus personal spending that is not a share of a group expense: cash paid for shared
+    /// expenses and settlements, net of settlements received, minus personal expenses with no `sharedExpenseID`.
+    /// Linked shares are left out because the group figure already counts them. Negative means money left the pocket.
     public let cashChange: Decimal
     /// Personal expenses recorded in the budget.
     public let personalSpending: Decimal
@@ -63,14 +64,20 @@ public struct DashboardFacade: Sendable {
     /// against a debt in another group.
     public func loadSummary() async throws -> DashboardSummary {
         async let budgetSummary = budgetService.summary(budgetID: budgetID)
+        async let budgetExpenses = budgetService.personalExpenses(budgetID: budgetID)
         async let expenseRecords = expenses.allSharedExpenses()
         async let settlementRecords = settlements.allSettlements()
-        let (budget, records, settled) = try await (budgetSummary, expenseRecords, settlementRecords)
+        let (budget, personal, records, settled) = try await (
+            budgetSummary,
+            budgetExpenses,
+            expenseRecords,
+            settlementRecords
+        )
 
         let expensesByGroup = Dictionary(grouping: records) { $0.groupID }
         let settlementsByGroup = Dictionary(grouping: settled) { $0.groupID }
 
-        var cashChange: Decimal = 0
+        var groupCashChange: Decimal = 0
         var receivables: Decimal = 0
         var payables: Decimal = 0
         for groupID in Set(expensesByGroup.keys).union(settlementsByGroup.keys) {
@@ -78,14 +85,20 @@ public struct DashboardFacade: Sendable {
                 records: expensesByGroup[groupID] ?? [],
                 settlements: settlementsByGroup[groupID] ?? []
             )
-            cashChange += result.cashChange
+            groupCashChange += result.cashChange
             receivables += result.receivables.values.reduce(0, +)
             payables += result.payables.values.reduce(0, +)
         }
 
+        // Linked shares (sharedExpenseID set) are already counted in the group cash change, so only
+        // unlinked personal spending is subtracted.
+        let unlinkedPersonalSpending = personal
+            .filter { $0.sharedExpenseID == nil }
+            .reduce(Decimal(0)) { $0 + $1.amount.amount }
+
         return DashboardSummary(
             budgetRemaining: budget.remaining,
-            cashChange: cashChange,
+            cashChange: groupCashChange - unlinkedPersonalSpending,
             personalSpending: budget.spent,
             receivables: receivables,
             payables: payables
