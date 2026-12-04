@@ -5,8 +5,11 @@ public struct Expense: Equatable, Sendable {
     public let payer: ParticipantID
     public let allocations: Allocations
 
+    /// Creates an expense. `total` must be greater than zero, and no share may be negative
+    /// (zero shares are allowed). Throws `BarabriError.invalidAmount` otherwise.
     public init(total: Decimal, payer: ParticipantID, allocations: Allocations) throws {
         guard total > 0 else { throw BarabriError.invalidAmount }
+        guard allocations.values.allSatisfy({ $0 >= 0 }) else { throw BarabriError.invalidAmount }
         guard allocations[payer] != nil else { throw BarabriError.payerNotFound }
         guard allocations.values.reduce(0, +) == total else { throw BarabriError.invalidAllocationTotal }
         self.total = total
