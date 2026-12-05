@@ -3,10 +3,10 @@ import BarabriCore
 @testable import BarabriApp
 
 @MainActor
-final class DashboardViewModelTests: XCTestCase {
+final class AppModelTests: XCTestCase {
     func testStateBeforeLoadIsEmptyWithDashPlaceholders() async throws {
         let env = try await AppEnvironment.make(fileURL: nil)
-        let viewModel = DashboardViewModel(environment: env)
+        let viewModel = AppModel(environment: env)
 
         XCTAssertNil(viewModel.summary)
         XCTAssertNil(viewModel.errorMessage)
@@ -20,7 +20,7 @@ final class DashboardViewModelTests: XCTestCase {
 
     func testLoadOnFreshEnvironmentShowsBudgetLimitAndZeros() async throws {
         let env = try await AppEnvironment.make(fileURL: nil)
-        let viewModel = DashboardViewModel(environment: env)
+        let viewModel = AppModel(environment: env)
 
         await viewModel.load()
 
@@ -43,7 +43,7 @@ final class DashboardViewModelTests: XCTestCase {
             participants: env.group.members.map(\.id),
             split: .equal
         )
-        let viewModel = DashboardViewModel(environment: env)
+        let viewModel = AppModel(environment: env)
 
         await viewModel.load()
 
@@ -81,7 +81,7 @@ final class DashboardViewModelTests: XCTestCase {
             )
         )
 
-        let viewModel = DashboardViewModel(environment: broken)
+        let viewModel = AppModel(environment: broken)
         await viewModel.load()
 
         XCTAssertNil(viewModel.summary)
