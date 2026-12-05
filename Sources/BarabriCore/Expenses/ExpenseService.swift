@@ -17,25 +17,9 @@ public struct ExpenseService: Sendable {
     ///
     /// Validation runs in a fixed order and stops at the first failure. Nothing is saved when this throws.
     /// - Throws: `BarabriError` describing the first rule the request breaks.
-    public func addExpense(
-        groupID: UUID,
-        title: String,
-        total: Decimal,
-        payer: ParticipantID,
-        participants: [ParticipantID],
-        split: SplitType,
-        recordedAt: Date = Date()
-    ) async throws -> SharedExpenseRecord {
+    public func addExpense(_ request: ExpenseRequest) async throws -> SharedExpenseRecord {
         do {
-            let record = try await makeRecord(
-                groupID: groupID,
-                title: title,
-                total: total,
-                payer: payer,
-                participants: participants,
-                split: split,
-                recordedAt: recordedAt
-            )
+            let record = try await makeRecord(request)
             // The save is the last step that can fail, so a rejected request leaves no trace.
             try await expenses.save(record)
             logger.info("Shared expense saved")
@@ -46,6 +30,30 @@ public struct ExpenseService: Sendable {
         }
     }
 
+    /// Records a shared expense from labelled arguments.
+    @available(*, deprecated, message: "Use addExpense(_:)")
+    public func addExpense(
+        groupID: UUID,
+        title: String,
+        total: Decimal,
+        payer: ParticipantID,
+        participants: [ParticipantID],
+        split: SplitType,
+        recordedAt: Date = Date()
+    ) async throws -> SharedExpenseRecord {
+        try await addExpense(
+            ExpenseRequest(
+                groupID: groupID,
+                title: title,
+                total: total,
+                payer: payer,
+                participants: participants,
+                split: split,
+                recordedAt: recordedAt
+            )
+        )
+    }
+
     /// Returns every shared expense recorded in the group.
     public func expenses(inGroup groupID: UUID) async throws -> [SharedExpenseRecord] {
         try await expenses.sharedExpenses(inGroup: groupID)
@@ -54,36 +62,31 @@ public struct ExpenseService: Sendable {
     // MARK: - Private
 
     /// Runs every check and builds the record, without saving it.
-    private func makeRecord(
-        groupID: UUID,
-        title: String,
-        total: Decimal,
-        payer: ParticipantID,
-        participants: [ParticipantID],
-        split: SplitType,
-        recordedAt: Date
-    ) async throws -> SharedExpenseRecord {
-        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    private func makeRecord(_ request: ExpenseRequest) async throws -> SharedExpenseRecord {
+        let trimmedTitle = request.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedTitle.isEmpty else { throw BarabriError.emptyName }
-        guard total > 0 else { throw BarabriError.invalidAmount }
-        guard !participants.isEmpty else { throw BarabriError.noParticipants }
-        guard Set(participants).count == participants.count else { throw BarabriError.duplicateParticipant }
+        guard request.total > 0 else { throw BarabriError.invalidAmount }
+        guard !request.participants.isEmpty else { throw BarabriError.noParticipants }
+        guard Set(request.participants).count == request.participants.count else {
+            throw BarabriError.duplicateParticipant
+        }
 
-        guard let group = try await groups.group(id: groupID) else { throw BarabriError.groupNotFound }
+        guard let group = try await groups.group(id: request.groupID) else { throw BarabriError.groupNotFound }
         let memberIDs = Set(group.members.map(\.id))
-        guard memberIDs.contains(payer), participants.allSatisfy({ memberIDs.contains($0) }) else {
+        guard memberIDs.contains(request.payer),
+              request.participants.allSatisfy({ memberIDs.contains($0) }) else {
             throw BarabriError.memberNotFound
         }
-        guard participants.contains(payer) else { throw BarabriError.payerNotFound }
+        guard request.participants.contains(request.payer) else { throw BarabriError.payerNotFound }
 
         // Factory method: the split type's creator chooses the concrete strategy. This code never names one.
-        let allocations = try split.creator.allocate(total: total, participants: participants)
-        let expense = try Expense(total: total, payer: payer, allocations: allocations)
+        let allocations = try request.split.creator.allocate(total: request.total, participants: request.participants)
+        let expense = try Expense(total: request.total, payer: request.payer, allocations: allocations)
         return try SharedExpenseRecord(
-            groupID: groupID,
+            groupID: request.groupID,
             title: trimmedTitle,
             expense: expense,
-            recordedAt: recordedAt
+            recordedAt: request.recordedAt
         )
     }
 }
