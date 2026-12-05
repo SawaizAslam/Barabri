@@ -32,7 +32,7 @@ Barabri stores everything in one JSON document, written by `JSONFileStore`
 **Budget**: `id` (UUID), `name` (string), `limit` (Money), `categories` (array of BudgetCategory).
 **BudgetCategory**: `id` (UUID), `name` (string), `limit` (Money).
 
-**PersonalExpense**: `id` (UUID), `budgetID` (UUID), `categoryID` (UUID or null), `title` (string), `amount` (Money), `recordedAt` (date).
+**PersonalExpense**: `id` (UUID), `budgetID` (UUID), `categoryID` (UUID or null), `title` (string), `amount` (Money), `recordedAt` (date), `sharedExpenseID` (UUID, optional). `sharedExpenseID` names the shared expense this is the user's share of. It is absent or null for an ordinary personal expense. Documents written before this field existed have no key and read as null, so the schema version stays `1`.
 
 **SharedExpenseRecord**: `id` (UUID), `groupID` (UUID), `title` (string), `payer` (participant ID), `total` (Money), `shares` (array of Share), `recordedAt` (date).
 **Share**: `participant` (participant ID), `amount` (Money).

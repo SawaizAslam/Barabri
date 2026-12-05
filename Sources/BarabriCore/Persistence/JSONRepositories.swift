@@ -105,6 +105,20 @@ public struct JSONSettlementRepository: SettlementRepository {
     }
 }
 
+extension JSONExpenseRepository: AtomicGroupExpenseRepository {
+    public func save(_ expense: SharedExpenseRecord, personalShare: PersonalExpense?) async throws {
+        try await store.update { document in
+            if let personalShare, !document.budgets.contains(where: { $0.id == personalShare.budgetID }) {
+                throw BarabriError.budgetNotFound
+            }
+            document.sharedExpenses.upsert(expense)
+            if let personalShare {
+                document.personalExpenses.upsert(personalShare)
+            }
+        }
+    }
+}
+
 extension JSONSettlementRepository: AtomicSettlementRepository {
     public func save(
         inGroup groupID: UUID,
