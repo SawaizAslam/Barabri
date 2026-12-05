@@ -7,3 +7,7 @@ DerivedData/
 # Course milestone documents remain local and are submitted separately.
 Documentation/
 AI_USAGE_LOG.md
+
+# Coverage output from scripts/coverage-report.sh and the raw profile.
+coverage/
+*.profraw
