@@ -223,14 +223,14 @@ private func addExpenseNumber(
     payer: ParticipantID,
     participants: [ParticipantID]
 ) async throws -> SharedExpenseRecord {
-    try await service.addExpense(
+    try await service.addExpense(ExpenseRequest(
         groupID: groupID,
         title: "Expense \(index)",
         total: Decimal(300 + 3 * index),
         payer: payer,
         participants: participants,
         split: .equal
-    )
+    ))
 }
 
 /// Thrown from a reader task when a snapshot contains a record that violates the expense invariants.
