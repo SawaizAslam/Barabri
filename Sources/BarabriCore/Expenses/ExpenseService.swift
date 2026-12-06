@@ -71,12 +71,8 @@ public struct ExpenseService: Sendable {
             throw BarabriError.duplicateParticipant
         }
 
-        guard let group = try await groups.group(id: request.groupID) else { throw BarabriError.groupNotFound }
-        let memberIDs = Set(group.members.map(\.id))
-        guard memberIDs.contains(request.payer),
-              request.participants.allSatisfy({ memberIDs.contains($0) }) else {
-            throw BarabriError.memberNotFound
-        }
+        let group = try await groups.requireGroup(id: request.groupID)
+        try group.requireMembers([request.payer] + request.participants)
         guard request.participants.contains(request.payer) else { throw BarabriError.payerNotFound }
 
         // Factory method: the split type's creator chooses the concrete strategy. This code never names one.
