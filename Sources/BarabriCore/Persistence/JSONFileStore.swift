@@ -24,11 +24,14 @@ public struct StoreDocument: Codable, Equatable, Sendable {
 /// Serialises every read and write. Actor isolation is the thread-safety strategy.
 public actor JSONFileStore {
     private let fileURL: URL?
+    private let writer: any StoreWriter
     private var cached: StoreDocument?
 
     /// - Parameter fileURL: The JSON file to persist to, or `nil` to keep data in memory only.
-    public init(fileURL: URL?) {
+    /// - Parameter writer: Performs the disk write; the default writes atomically.
+    public init(fileURL: URL?, writer: any StoreWriter = AtomicFileWriter()) {
         self.fileURL = fileURL
+        self.writer = writer
     }
 
     public func read() throws -> StoreDocument {
@@ -41,7 +44,7 @@ public actor JSONFileStore {
         var working = try current()
         let result = try change(&working)
         if let fileURL {
-            try Self.write(working, to: fileURL)
+            try write(working, to: fileURL)
         }
         cached = working
         return result
@@ -87,7 +90,7 @@ public actor JSONFileStore {
 
     // MARK: - Writing
 
-    private static func write(_ document: StoreDocument, to fileURL: URL) throws {
+    private func write(_ document: StoreDocument, to fileURL: URL) throws {
         let data: Data
         do {
             let encoder = JSONEncoder()
@@ -98,11 +101,7 @@ public actor JSONFileStore {
         }
 
         do {
-            try FileManager.default.createDirectory(
-                at: fileURL.deletingLastPathComponent(),
-                withIntermediateDirectories: true
-            )
-            try data.write(to: fileURL, options: .atomic)
+            try writer.write(data, to: fileURL)
         } catch {
             throw BarabriError.persistenceFailure("the file could not be written: \(error.localizedDescription)")
         }
