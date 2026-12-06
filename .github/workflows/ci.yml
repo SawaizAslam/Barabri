@@ -53,3 +53,35 @@ jobs:
         with:
           name: swiftlint-report
           path: swiftlint-report.txt
+
+  app-build:
+    # Builds the SwiftUI app through the Xcode project for iPhone (simulator) and Mac,
+    # so the iOS 16 / macOS 13 deployment targets are checked on every push (QR-07).
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        destination:
+          - name: iOS Simulator
+            spec: generic/platform=iOS Simulator
+          - name: macOS
+            spec: platform=macOS
+    name: app-build (${{ matrix.destination.name }})
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Xcode version
+        run: xcodebuild -version
+
+      - name: Build the app
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project App/Barabri.xcodeproj \
+            -scheme Barabri \
+            -destination "${{ matrix.destination.spec }}" \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO \
+            build | tee xcodebuild.log | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" xcodebuild.log

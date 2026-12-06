@@ -175,7 +175,7 @@ final class GroupExpenseRecorderTests: XCTestCase {
     func testNonPayerParticipantShareIsStillRecorded() async throws {
         // BalanceEngine.calculate(for:expenses:) sums the participant's allocation in every expense
         // "whoever paid" (see its doc comment), so a non-payer's personalExpense is NOT 0: it is their
-        // allocation. This matches today's DashboardViewModel.addGroupExpense, which uses the same call.
+        // allocation. This matches today's AppModel.addGroupExpense, which uses the same call.
         let fixture = try await makeInMemoryFixture()
 
         let record = try await fixture.recorder.record(

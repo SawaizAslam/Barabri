@@ -3,14 +3,14 @@ import BarabriCore
 @testable import BarabriApp
 
 @MainActor
-final class DashboardViewModelActionsTests: XCTestCase {
+final class AppModelActionsTests: XCTestCase {
     private let ali = ParticipantID("ali")
     private let ahmed = ParticipantID("ahmed")
     private let sara = ParticipantID("sara")
 
-    private func makeViewModel() async throws -> (AppEnvironment, DashboardViewModel) {
+    private func makeViewModel() async throws -> (AppEnvironment, AppModel) {
         let env = try await AppEnvironment.make(fileURL: nil)
-        return (env, DashboardViewModel(environment: env))
+        return (env, AppModel(environment: env))
     }
 
     // MARK: - Personal expenses
