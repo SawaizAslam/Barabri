@@ -121,6 +121,24 @@ public struct JSONSettlementRepository: SettlementRepository {
     }
 }
 
+extension JSONSettlementRepository: AtomicSettlementRepository {
+    public func save(
+        inGroup groupID: UUID,
+        deciding decide: @Sendable (SettlementLedger) throws -> Settlement
+    ) async throws -> Settlement {
+        try await store.update { document in
+            let ledger = SettlementLedger(
+                group: document.groups.first(where: { $0.id == groupID }),
+                expenses: document.sharedExpenses.filter { $0.groupID == groupID },
+                settlements: document.settlements.filter { $0.groupID == groupID }
+            )
+            let settlement = try decide(ledger)
+            document.settlements.upsert(settlement)
+            return settlement
+        }
+    }
+}
+
 private extension Array where Element: Identifiable {
     /// Replaces the element with the same `id` in place, or appends it if none exists.
     mutating func upsert(_ element: Element) {

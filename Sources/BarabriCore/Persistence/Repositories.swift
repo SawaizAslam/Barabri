@@ -17,6 +17,28 @@ public protocol SettlementRepository: Sendable {
     func allSettlements() async throws -> [Settlement]
 }
 
+/// One group's data, read together so a decision about it sees a consistent snapshot.
+public struct SettlementLedger: Sendable {
+    public let group: ExpenseGroup?
+    public let expenses: [SharedExpenseRecord]
+    public let settlements: [Settlement]
+
+    public init(group: ExpenseGroup?, expenses: [SharedExpenseRecord], settlements: [Settlement]) {
+        self.group = group
+        self.expenses = expenses
+        self.settlements = settlements
+    }
+}
+
+public protocol AtomicSettlementRepository: SettlementRepository {
+    /// Reads one group's ledger, runs `decide`, and saves its result as one indivisible step.
+    /// Saves nothing if `decide` throws.
+    func save(
+        inGroup groupID: UUID,
+        deciding decide: @Sendable (SettlementLedger) throws -> Settlement
+    ) async throws -> Settlement
+}
+
 public protocol BudgetRepository: Sendable {
     func save(_ budget: Budget) async throws
     func budget(id: UUID) async throws -> Budget?
