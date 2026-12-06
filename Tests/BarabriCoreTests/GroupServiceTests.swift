@@ -1,7 +1,7 @@
 import XCTest
 @testable import BarabriCore
 
-private actor FakeGroupRepository: GroupRepository {
+private actor FakeGroupRepository: AtomicGroupRepository {
     private var storage: [UUID: ExpenseGroup] = [:]
 
     func save(_ group: ExpenseGroup) async throws {
@@ -14,6 +14,18 @@ private actor FakeGroupRepository: GroupRepository {
 
     func groups() async throws -> [ExpenseGroup] {
         Array(storage.values)
+    }
+
+    func update(
+        groupID: UUID,
+        _ change: @Sendable (inout ExpenseGroup) throws -> Void
+    ) async throws -> ExpenseGroup {
+        guard var group = storage[groupID] else {
+            throw BarabriError.groupNotFound
+        }
+        try change(&group)
+        storage[groupID] = group
+        return group
     }
 }
 
