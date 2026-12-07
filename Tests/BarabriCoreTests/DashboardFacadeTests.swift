@@ -8,16 +8,18 @@ final class DashboardFacadeTests: XCTestCase {
     /// Real in-memory repositories backed by a store with no file URL, plus a budget.
     private struct Fixture {
         let budgetService: BudgetService
+        let budgetRepo: JSONBudgetRepository
         let expenseRepo: JSONExpenseRepository
         let settlementRepo: JSONSettlementRepository
         let budget: Budget
 
+        @discardableResult
         func saveExpense(
             groupID: UUID,
             payer: ParticipantID,
             allocations: Allocations,
             total: Decimal
-        ) async throws {
+        ) async throws -> SharedExpenseRecord {
             let expense = try Expense(total: total, payer: payer, allocations: allocations)
             let record = try SharedExpenseRecord(
                 groupID: groupID,
@@ -25,6 +27,7 @@ final class DashboardFacadeTests: XCTestCase {
                 expense: expense
             )
             try await expenseRepo.save(record)
+            return record
         }
 
         func saveSettlement(
@@ -55,6 +58,7 @@ final class DashboardFacadeTests: XCTestCase {
         let budget = try await budgetService.createBudget(name: "November", limit: 10000)
         return Fixture(
             budgetService: budgetService,
+            budgetRepo: budgetRepo,
             expenseRepo: expenseRepo,
             settlementRepo: settlementRepo,
             budget: budget
@@ -75,19 +79,23 @@ final class DashboardFacadeTests: XCTestCase {
         )
     }
 
-    /// Ali pays 3000 in a group: ali's share is 1000, ahmed's is 2000. Ali records only their own share.
+    /// Ali pays 3000 in a group: ali's share is 1000, ahmed's is 2000. Ali's own share is recorded as a
+    /// personal expense linked to the shared expense (`sharedExpenseID`), as `GroupExpenseRecorder` does,
+    /// so the dashboard does not count that money twice in the cash change.
     private func seedAnchorCase(_ fixture: Fixture, groupID: UUID) async throws {
-        try await fixture.saveExpense(
+        let record = try await fixture.saveExpense(
             groupID: groupID,
             payer: ali,
             allocations: [ali: 1000, ahmed: 2000],
             total: 3000
         )
-        _ = try await fixture.budgetService.recordExpense(
-            budgetID: fixture.budget.id,
-            title: "Dinner (my share)",
-            amount: 1000,
-            recordedAt: Date()
+        try await fixture.budgetRepo.save(
+            PersonalExpense(
+                budgetID: fixture.budget.id,
+                title: "Dinner (my share)",
+                amount: try Money(1000),
+                sharedExpenseID: record.id
+            )
         )
     }
 
@@ -196,7 +204,9 @@ final class DashboardFacadeTests: XCTestCase {
         XCTAssertEqual(summary.cashChange, -3000)
     }
 
-    func testPersonalSpendingOnlyReducesBudgetRemaining() async throws {
+    /// M3 rule (Sawaiz, 17 Nov): personal spending is money out of the pocket, so it lowers the cash change
+    /// as well as the budget remaining. Until M3 the cash change covered group activity only.
+    func testPersonalSpendingReducesBudgetRemainingAndCashChange() async throws {
         let fixture = try await makeFixture()
         _ = try await fixture.budgetService.recordExpense(
             budgetID: fixture.budget.id,
@@ -216,7 +226,8 @@ final class DashboardFacadeTests: XCTestCase {
 
         XCTAssertEqual(summary.budgetRemaining, 6000)
         XCTAssertEqual(summary.personalSpending, 4000)
-        XCTAssertEqual(summary.cashChange, 0)
+        // 2500 + 1500 spent from the pocket, no group activity: 0 - 4000.
+        XCTAssertEqual(summary.cashChange, -4000)
     }
 
     func testOverBudgetGivesNegativeBudgetRemaining() async throws {

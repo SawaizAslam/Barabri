@@ -114,6 +114,15 @@ public struct BudgetService: Sendable {
         )
     }
 
+    /// Returns every personal expense recorded in the budget, including linked shares of shared expenses
+    /// (those have `sharedExpenseID` set). Throws `.budgetNotFound` when no budget has this id.
+    public func personalExpenses(budgetID: UUID) async throws -> [PersonalExpense] {
+        guard try await repository.budget(id: budgetID) != nil else {
+            throw BarabriError.budgetNotFound
+        }
+        return try await repository.personalExpenses(inBudget: budgetID)
+    }
+
     /// Throws `.budgetNotFound`.
     public func summary(budgetID: UUID) async throws -> BudgetSummary {
         guard let budget = try await repository.budget(id: budgetID) else {
